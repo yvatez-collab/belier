@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Bélier – משחק מילים בצרפתית</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:"Segoe UI",Arial,sans-serif;background:linear-gradient(180deg,#7ec8f7 0%,#bfe6ff 45%,#c8f0a0 100%);min-height:100vh;color:#2a2340}
+#app{max-width:480px;margin:0 auto;min-height:100vh;position:relative}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;background:rgba(255,255,255,.85);backdrop-filter:blur(6px);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.top h1{font-size:18px;margin:0}
+.pill{background:#fff;border-radius:20px;padding:4px 10px;font-weight:700;font-size:14px;box-shadow:0 1px 4px rgba(0,0,0,.12);white-space:nowrap}
+.map{position:relative;margin:0 auto;width:360px}
+.map svg{position:absolute;top:0;left:0}
+.node{position:absolute;width:74px;height:74px;margin:-37px 0 0 -37px;border-radius:50%;border:4px solid #fff;display:flex;align-items:center;justify-content:center;flex-direction:column;font-weight:800;font-size:22px;color:#fff;cursor:pointer;box-shadow:0 6px 0 rgba(0,0,0,.18),0 8px 18px rgba(0,0,0,.2);background:radial-gradient(circle at 35% 30%,#ff9ad5,#e6398f);transition:transform .15s}
+.node:active{transform:scale(.94)}
+.node.done{background:radial-gradient(circle at 35% 30%,#a6f08a,#3aa83a)}
+.node.conj{background:radial-gradient(circle at 35% 30%,#ffe08a,#f2a10f)}
+.node.conj.done{background:radial-gradient(circle at 35% 30%,#ffe9a8,#d98b00)}
+.node.locked{background:radial-gradient(circle at 35% 30%,#d5d5de,#9a9aab);cursor:default;font-size:24px}
+.node.current{animation:pulse 1.3s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 6px 0 rgba(0,0,0,.18),0 0 0 0 rgba(255,255,255,.9)}50%{box-shadow:0 6px 0 rgba(0,0,0,.18),0 0 0 14px rgba(255,255,255,0)}}
+.node small{font-size:10px;font-weight:700;margin-top:-2px}
+.stars{position:absolute;width:90px;margin-left:-45px;text-align:center;font-size:16px;letter-spacing:1px;text-shadow:0 1px 2px rgba(0,0,0,.25)}
+.stars .on{color:#ffcf1f}.stars .off{color:rgba(255,255,255,.75)}
+.tag{position:absolute;margin:-12px 0 0 0;font-size:12px;font-weight:700;background:#fff;border-radius:10px;padding:2px 8px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.foot{text-align:center;padding:18px 14px 40px;font-size:13px}
+.foot button{background:none;border:none;color:#5a4d8a;text-decoration:underline;cursor:pointer;font-size:13px;margin:0 6px}
+.help{background:#fff;border-radius:16px;margin:14px;padding:14px 16px;font-size:14px;line-height:1.6;box-shadow:0 2px 10px rgba(0,0,0,.1)}
+.help h3{margin:0 0 6px}
+/* game */
+.bar{height:14px;background:rgba(0,0,0,.1);border-radius:10px;overflow:hidden;flex:1}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#ff7ac0,#ffb347);transition:width .4s}
+.back{border:none;background:#fff;border-radius:50%;width:36px;height:36px;font-size:18px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.card{background:#fff;margin:16px 14px;border-radius:22px;padding:20px 18px;box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.qlabel{font-size:14px;color:#7a6fa0;font-weight:700;margin-bottom:10px}
+.prompt{font-size:30px;font-weight:800;text-align:center;margin:8px 0 4px;word-break:break-word}
+.fr{direction:ltr;unicode-bidi:isolate}
+.sub{text-align:center;color:#666;font-size:15px;margin-bottom:6px}
+.say{border:none;background:#eef3ff;border-radius:20px;padding:6px 14px;font-size:16px;cursor:pointer;display:block;margin:6px auto 0}
+.opts{display:grid;grid-template-columns:1fr;gap:10px;margin-top:16px}
+.opt{border:3px solid #e4defa;background:#faf8ff;border-radius:16px;padding:14px;font-size:19px;font-weight:700;cursor:pointer;color:#2a2340}
+.opt:active{transform:scale(.98)}
+.opt.right{background:#d9f7cf;border-color:#3aa83a}
+.opt.wrong{background:#ffd9d9;border-color:#e04848}
+.opt:disabled{cursor:default}
+input.type{width:100%;font-size:22px;padding:12px;border-radius:14px;border:3px solid #e4defa;direction:ltr;text-align:left;margin-top:14px;outline:none}
+input.type:focus{border-color:#b49cff}
+.acc{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;direction:ltr}
+.acc button{flex:1 0 34px;border:none;background:#eef3ff;border-radius:10px;padding:8px 0;font-size:18px;cursor:pointer}
+.row{display:flex;gap:10px;margin-top:14px}
+.btn{flex:1;border:none;border-radius:16px;padding:14px;font-size:18px;font-weight:800;cursor:pointer;color:#fff;background:linear-gradient(180deg,#ff7ac0,#e6398f);box-shadow:0 4px 0 #b02a6c}
+.btn.gray{background:#c9c4dc;box-shadow:0 4px 0 #9a94b2;color:#3b3355}
+.btn.green{background:linear-gradient(180deg,#6fd96f,#36a336);box-shadow:0 4px 0 #237a23}
+.fb{margin-top:16px;border-radius:16px;padding:14px;font-size:16px;line-height:1.55}
+.fb.ok{background:#e6fadf}.fb.no{background:#ffe8e8}
+.fb b{font-size:18px}
+.dots{display:flex;justify-content:center;gap:6px;margin:6px 0 0;flex-wrap:wrap}
+.dot{width:22px;height:22px;border-radius:50%;border:2px solid #fff;font-size:11px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800}
+.d0{background:#c9c4dc}.d1{background:#ffb347}.d2{background:#ff7ac0}.d3{background:#3aa83a}
+.legend{text-align:center;font-size:12px;color:#5a4d8a;margin-top:6px}
+.streak{text-align:center;font-weight:800;color:#e6398f;min-height:20px;margin-top:4px}
+/* win */
+.win{text-align:center;padding-top:40px}
+.bigstars{font-size:64px;letter-spacing:6px;margin:10px 0}
+.bigstars span{display:inline-block;animation:pop .5s both}
+.bigstars span:nth-child(2){animation-delay:.25s}.bigstars span:nth-child(3){animation-delay:.5s}
+@keyframes pop{0%{transform:scale(0) rotate(-90deg)}80%{transform:scale(1.25)}100%{transform:scale(1)}}
+.conf{position:fixed;top:-20px;width:10px;height:14px;z-index:20;animation:fall linear forwards;pointer-events:none}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+.why{background:#fff7d6;border-radius:12px;padding:10px 12px;margin:8px 0;line-height:1.7}
+.gt{border-collapse:collapse;width:100%;margin:10px 0;font-size:16px;background:#fff;border-radius:12px;overflow:hidden}
+.gt td,.gt th{border-bottom:1px solid #eee;padding:7px 10px;text-align:center}
+.gt th{background:#fff1c2}
+.gt tr td:nth-child(2){font-weight:800;color:#c2368a}
+.rulebox{line-height:1.8;font-size:16px}
+.wordlist{text-align:right;font-size:15px;line-height:1.8;margin-top:10px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// ---------- מאגר המילים מהסרט: צרפתית | עברית | משפט דוגמה | תרגום ----------
+const DATA = `le vétérinaire|וטרינר|Le vétérinaire arrive à la ferme.|הווטרינר מגיע לחווה.
+la vache|פרה|La vache mange de l'herbe.|הפרה אוכלת עשב.
+le veau|עגל|Le petit veau est tout noir.|העגל הקטן שחור לגמרי.
+courageux / courageuse|אמיץ / אמיצה|Elle est très courageuse.|היא מאוד אמיצה.
+appeler|להתקשר / לקרוא|Je t'appelle demain.|אני מתקשרת אליך מחר.
+les devoirs|שיעורי בית|Tu as fait tes devoirs ?|הכנת שיעורי בית?
+la commande|הזמנה|La commande arrive lundi.|ההזמנה מגיעה ביום שני.
+cher / chère|יקר / יקרה|Ce fromage est trop cher.|הגבינה הזאת יקרה מדי.
+le moulin à vent|טחנת רוח|Il y a un vieux moulin à vent sur la colline.|יש טחנת רוח ישנה על הגבעה.
+fatigué / fatiguée|עייף / עייפה|Je suis fatiguée ce matin.|אני עייפה הבוקר.
+les vacances|חופשה|Les vacances sont finies.|החופשה נגמרה.
+la chorale|מקהלה|Je chante dans la chorale.|אני שרה במקהלה.
+la fête|מסיבה|Il y a une fête samedi soir.|יש מסיבה בשבת בערב.
+le vélo|אופניים|Je viens à vélo.|אני באה באופניים.
+le médecin|רופא|Nous allons chez le médecin.|אנחנו הולכים לרופא.
+la pommade|משחה|Mets la pommade chaque soir.|תמרח את המשחה כל ערב.
+combien de temps ?|כמה זמן?|Combien de temps ça dure ?|כמה זמן זה נמשך?
+trois semaines|שלושה שבועות|Je pars trois semaines.|אני נוסעת לשלושה שבועות.
+le lait|חלב|Le lait est frais.|החלב טרי.
+le fromage|גבינה|J'adore le fromage de chèvre.|אני מתה על גבינת עיזים.
+goûter|לטעום|Vous voulez goûter ?|רוצה לטעום?
+le morceau|חתיכה|Un petit morceau, s'il vous plaît.|חתיכה קטנה, בבקשה.
+sourire|לחייך|Elle sourit toujours.|היא תמיד מחייכת.
+le marché|שוק|On va au marché le samedi.|הולכים לשוק בשבת.
+le maire|ראש העיר / המועצה|Le maire parle aux habitants.|ראש העיר מדבר עם התושבים.
+les élections|בחירות|Les élections sont en mars.|הבחירות במרץ.
+voter|להצביע|Je vais voter dimanche.|אני הולכת להצביע ביום ראשון.
+sourd / sourde|חירש / חירשת|Mes parents sont sourds.|ההורים שלי חירשים.
+la langue des signes|שפת הסימנים|Elle parle la langue des signes.|היא מדברת בשפת הסימנים.
+la voix|קול|Tu as une belle voix.|יש לך קול יפה.
+chanter|לשיר|Je ne veux pas chanter.|אני לא רוצה לשיר.
+suivant / suivante|הבא / הבאה|Au suivant !|הבא בתור!
+la forêt|יער|On se promène dans la forêt.|מטיילים ביער.
+se présenter (aux élections)|להתמודד (בבחירות)|Il se présente aux élections.|הוא מתמודד בבחירות.
+respirer|לנשום|Respire lentement.|תנשמי לאט.
+le ventre|בטן|J'ai mal au ventre.|כואבת לי הבטן.
+les épaules|כתפיים|Détends les épaules.|שחררי את הכתפיים.
+apprendre par cœur|ללמוד בעל-פה|J'apprends la chanson par cœur.|אני לומדת את השיר בעל-פה.
+l'affiche|כרזה / פוסטר|Une belle affiche sur le mur.|כרזה יפה על הקיר.
+la campagne|קמפיין (וגם: כפר)|La campagne commence demain.|הקמפיין מתחיל מחר.
+l'adversaire|יריב / יריבה|Mon adversaire est fort.|היריב שלי חזק.
+gagner|לנצח / להרוויח|On va gagner !|אנחנו ננצח!
+perdre|להפסיד / לאבד|Tu vas perdre.|אתה תפסיד.
+soutenir|לתמוך|Je soutiens mon père.|אני תומכת באבא שלי.
+impossible|בלתי אפשרי|Rien n'est impossible.|שום דבר אינו בלתי אפשרי.
+l'oncle|דוד|Mon oncle habite à Paris.|הדוד שלי גר בפריז.
+promettre|להבטיח|Je te promets.|אני מבטיחה לך.
+l'amour|אהבה|Une chanson d'amour.|שיר אהבה.
+danser|לרקוד|On danse ensemble ?|נרקוד ביחד?
+se rapprocher|להתקרב|Rapprochez-vous !|תתקרבו!
+la répétition|חזרה (אימון)|La répétition est à six heures.|החזרה בשש.
+ce soir|הערב|On se voit ce soir.|נתראה הערב.
+la grand-mère|סבתא|J'habite chez ma grand-mère.|אני גר אצל סבתא שלי.
+un copain|חבר|Un copain vient à la maison.|חבר בא הביתה.
+la chambre|חדר (שינה)|Voilà ma chambre.|הנה החדר שלי.
+dos à dos|גב אל גב|Ils sont assis dos à dos.|הם יושבים גב אל גב.
+avoir ses règles|לקבל מחזור|Elle a ses règles.|יש לה מחזור.
+la tache|כתם|Il y a une tache sur ta jupe.|יש כתם על החצאית שלך.
+avoir honte|להתבייש|J'ai honte !|אני מתביישת!
+le spectacle|מופע|Le spectacle est dans trois mois.|המופע בעוד שלושה חודשים.
+le refrain|פזמון|Tout le monde chante le refrain.|כולם שרים את הפזמון.
+le trottoir|מדרכה|Les enfants jouent sur le trottoir.|הילדים משחקים על המדרכה.
+la gorge|גרון|J'ai mal à la gorge.|כואב לי הגרון.
+le concours|תחרות / מבחן קבלה|Elle passe un concours à Paris.|היא ניגשת לתחרות בפריז.
+le lycée|תיכון|Mon fils est au lycée.|הבן שלי בתיכון.
+le rêve|חלום|C'est mon rêve.|זה החלום שלי.
+le don|כשרון (מתנה טבעית)|Tu as un don pour la musique.|יש לך כשרון למוזיקה.
+sûr / sûre|בטוח / בטוחה|Tu es sûre ?|את בטוחה?
+avoir peur|לפחד|J'ai peur du noir.|אני מפחדת מהחושך.
+en retard|באיחור|Ne sois pas en retard !|אל תאחרי!
+le découvert|משיכת יתר|Nous sommes à découvert.|אנחנו במשיכת יתר.
+payer|לשלם|Il faut payer la facture.|צריך לשלם את החשבון.
+voler|לעוף (וגם: לגנוב)|L'oiseau vole haut.|הציפור עפה גבוה.
+la chanson|שיר|C'est ma chanson préférée.|זה השיר האהוב עליי.
+se tromper|לטעות|Tout le monde se trompe.|כולם טועים.
+recommencer|להתחיל מחדש|On recommence ?|נתחיל מחדש?
+se maquiller|להתאפר|Je me maquille vite.|אני מתאפרת מהר.
+l'interview|ראיון|Une interview à la télé.|ראיון בטלוויזיה.
+filmer|לצלם (וידאו)|On filme la ferme.|מצלמים את החווה.
+le champ|שדה|Mon père travaille dans les champs.|אבא שלי עובד בשדות.
+les jeunes|הצעירים|Les jeunes partent en ville.|הצעירים עוזבים לעיר.
+fermer|לסגור|Les magasins ferment à sept heures.|החנויות נסגרות בשבע.
+traduire|לתרגם|Tu peux traduire ?|את יכולה לתרגם?
+lire sur les lèvres|לקרוא שפתיים|Il lit sur les lèvres.|הוא קורא שפתיים.
+lentement|לאט|Parle lentement, s'il te plaît.|דבר לאט, בבקשה.
+il pleut|יורד גשם|Il pleut depuis ce matin.|יורד גשם מהבוקר.
+s'excuser|להתנצל|Je m'excuse pour hier.|אני מתנצלת על אתמול.
+amoureux / amoureuse|מאוהב / מאוהבת|Il est amoureux d'elle.|הוא מאוהב בה.
+enceinte|בהריון|Ma voisine est enceinte.|השכנה שלי בהריון.
+le professeur|מורה|Mon professeur de musique est sympa.|המורה שלי למוזיקה נחמד.
+abandonner|לנטוש / לוותר|Je ne t'abandonne pas.|אני לא נוטשת אותך.
+s'entraîner|להתאמן|Je m'entraîne tous les soirs.|אני מתאמנת כל ערב.
+le frère|אח|Mon frère est grand et fort.|אחי גבוה וחזק.
+le bébé|תינוק|Le bébé dort.|התינוק ישן.
+embaucher|להעסיק / לגייס עובד|On va embaucher quelqu'un.|נעסיק מישהו.
+le yaourt|יוגורט|Un yaourt nature, s'il vous plaît.|יוגורט טבעי, בבקשה.
+compter|לספור|Compte jusqu'à dix.|ספרי עד עשר.
+tuer|להרוג|Ce bruit me tue !|הרעש הזה הורג אותי!
+déprimé / déprimée|מדוכא / מדוכאת|Il est un peu déprimé.|הוא קצת מדוכא.
+la douche|מקלחת|Je chante sous la douche.|אני שרה במקלחת.
+l'accident|תאונה|Il a eu un accident.|הוא עבר תאונה.
+la voiture|מכונית|J'ai une nouvelle voiture.|יש לי מכונית חדשה.
+le rond-point|כיכר (תנועה)|Tourne au rond-point.|תפנה בכיכר.
+sécher un cours|להבריז משיעור|Je n'ai jamais séché un cours.|אף פעם לא הברזתי משיעור.
+le permis|רישיון (נהיגה)|Il n'a pas le permis.|אין לו רישיון.
+le pull|סוודר|Mon pull est trop petit.|הסוודר שלי קטן מדי.
+rétrécir|להתכווץ|Le pull a rétréci au lavage.|הסוודר התכווץ בכביסה.
+la lessive|כביסה|Je fais la lessive le dimanche.|אני עושה כביסה ביום ראשון.
+inquiet / inquiète|מודאג / מודאגת|Ne sois pas inquiet.|אל תדאג.
+la réunion|אסיפה / פגישה|La réunion commence à huit heures.|האסיפה מתחילה בשמונה.
+se plaindre|להתלונן|Arrête de te plaindre !|תפסיק להתלונן!
+s'évanouir|להתעלף|Il s'est évanoui.|הוא התעלף.
+l'allergie|אלרגיה|J'ai une allergie aux chats.|יש לי אלרגיה לחתולים.
+pleurer|לבכות|Pourquoi tu pleures ?|למה את בוכה?
+naître|להיוולד|Elle est née en mai.|היא נולדה במאי.
+entendre|לשמוע|Tu m'entends ?|את שומעת אותי?
+élever|לגדל (ילד)|Ils élèvent trois enfants.|הם מגדלים שלושה ילדים.
+le trou|בור|Attention, il y a un trou !|זהירות, יש בור!
+la coiffeuse|ספרית|Je vais chez la coiffeuse.|אני הולכת לספרית.
+la plage|חוף ים|On va à la plage.|הולכים לחוף.
+le long de|לאורך|On marche le long de la mer.|הולכים לאורך הים.
+une bonne idée|רעיון טוב|C'est une bonne idée !|זה רעיון טוב!
+s'asseoir|לשבת (להתיישב)|Je peux m'asseoir ?|אפשר לשבת?
+vendre|למכור|Il vend sa maison.|הוא מוכר את הבית שלו.
+revenir|לחזור|Je reviens tout de suite.|אני חוזרת מיד.
+le duo|דואט|Ils chantent en duo.|הם שרים בדואט.
+à l'envers|הפוך|Ton t-shirt est à l'envers.|החולצה שלך הפוכה.
+le trac|פחד במה|J'ai le trac avant de chanter.|יש לי פחד במה לפני שאני שרה.
+bienvenue|ברוכים הבאים|Bienvenue à tous !|ברוכים הבאים לכולם!
+célèbre|מפורסם|Un chanteur très célèbre.|זמר מפורסם מאוד.
+la surprise|הפתעה|J'ai une surprise pour toi.|יש לי הפתעה בשבילך.
+le costume|תלבושת / חליפה|Il porte un costume bleu.|הוא לובש חליפה כחולה.
+beau / belle|יפה (ז׳) / יפה (נ׳)|Elle est belle ce soir.|היא יפה הערב.
+fier / fière|גאה (ז׳) / גאה (נ׳)|Je suis fière de toi.|אני גאה בך.
+aider|לעזור|Tu peux m'aider ?|אתה יכול לעזור לי?
+félicitations|כל הכבוד / מזל טוב|Félicitations pour ton examen !|כל הכבוד על המבחן!
+l'air|אוויר|J'ai besoin d'air.|אני צריכה אוויר.
+éteindre|לכבות|Éteins la lumière.|כבי את האור.
+sentir|להרגיש / להריח|Je sens la musique.|אני מרגיש את המוזיקה.
+l'audition|אודישן / מבחן שירה|L'audition est à dix heures.|האודישן בעשר.
+partir|לצאת / לעזוב|On part à Paris !|נוסעים לפריז!
+le jury|צוות השופטים|Le jury écoute.|השופטים מקשיבים.
+la partition|תווים|Tu as ta partition ?|יש לך את התווים?
+a cappella|בלי ליווי כלים|Elle chante a cappella.|היא שרה בלי ליווי.
+jouer du piano|לנגן בפסנתר|Il joue du piano.|הוא מנגן בפסנתר.
+fermer les yeux|לעצום עיניים|Ferme les yeux et écoute.|עצמי עיניים ותקשיבי.
+prêt / prête|מוכן / מוכנה|Je suis prête.|אני מוכנה.
+chers parents|הורים יקרים|Chers parents, je vous écris de Paris.|הורים יקרים, אני כותבת לכם מפריז.
+la fille|בת / ילדה|J'ai une fille et un fils.|יש לי בת ובן.
+courir|לרוץ|Je cours le matin.|אני רצה בבוקר.
+la fumée|עשן|Il y a de la fumée dans la cuisine.|יש עשן במטבח.
+le train|רכבת|Le train part à midi.|הרכבת יוצאת בצהריים.
+les larmes|דמעות|Des larmes de joie.|דמעות של שמחה.
+le choix|בחירה|C'est un très bon choix.|זו בחירה טובה מאוד.
+manquer à quelqu'un|להתגעגע (מילולית: לחסור למישהו)|Tu vas me manquer.|אתגעגע אלייך.
+au revoir|להתראות|Au revoir et à bientôt !|להתראות ונתראה בקרוב!`;
+
+const FILM = DATA.trim().split('\n').map(l => { const [fr,he,ex,exHe] = l.split('|'); return {fr,he,ex,exHe}; });
+
+// ---------- שלבי הטיות: être / avoir ----------
+const C = (fr,he,ex,exHe,cloze,ans) => ({fr,he,ex,exHe,cloze,ans});
+const ETRE = [
+ C("je suis","אני (être)","Je suis fatiguée.","אני עייפה.","Je ___ fatiguée.","suis"),
+ C("tu es","אתה / את (être)","Tu es sûre ?","את בטוחה?","Tu ___ sûre ?","es"),
+ C("il est","הוא (être)","Il est sourd.","הוא חירש.","Il ___ sourd.","est"),
+ C("elle est","היא (être)","Elle est courageuse.","היא אמיצה.","Elle ___ courageuse.","est"),
+ C("nous sommes","אנחנו (être)","Nous sommes en retard.","אנחנו באיחור.","Nous ___ en retard.","sommes"),
+ C("vous êtes","אתם / אתן (être)","Vous êtes prêts ?","אתם מוכנים?","Vous ___ prêts ?","êtes"),
+ C("ils sont","הם (être)","Ils sont à la ferme.","הם בחווה.","Ils ___ à la ferme.","sont"),
+ C("elles sont","הן (être)","Elles sont amoureuses.","הן מאוהבות.","Elles ___ amoureuses.","sont"),
+ C("c'est","זה / זהו","C'est mon rêve.","זה החלום שלי.","___ mon rêve.","c'est"),
+ C("être","להיות","Je veux être chanteuse.","אני רוצה להיות זמרת.","Je veux ___ chanteuse.","être")];
+const AVOIR = [
+ C("j'ai","יש לי","J'ai une belle voix.","יש לי קול יפה.","___ une belle voix.","j'ai"),
+ C("tu as","יש לך","Tu as un don.","יש לך כשרון.","Tu ___ un don.","as"),
+ C("il a","יש לו","Il a peur.","הוא מפחד (יש לו פחד).","Il ___ peur.","a"),
+ C("elle a","יש לה","Elle a un concours demain.","יש לה תחרות מחר.","Elle ___ un concours demain.","a"),
+ C("nous avons","יש לנו","Nous avons une ferme.","יש לנו חווה.","Nous ___ une ferme.","avons"),
+ C("vous avez","יש לכם","Vous avez du fromage ?","יש לכם גבינה?","Vous ___ du fromage ?","avez"),
+ C("ils ont","יש להם","Ils ont trois vaches.","יש להם שלוש פרות.","Ils ___ trois vaches.","ont"),
+ C("elles ont","יש להן","Elles ont le trac.","יש להן פחד במה.","Elles ___ le trac.","ont"),
+ C("il y a","יש (קיים, there is)","Il y a une fête samedi.","יש מסיבה בשבת.","___ une fête samedi.","il y a"),
+ C("avoir","שיהיה ל... (avoir)","Je voudrais avoir un chien.","הייתי רוצה שיהיה לי כלב.","Je voudrais ___ un chien.","avoir")];
+const NEG = [
+ C("je ne suis pas","אני לא (être)","Je ne suis pas enceinte.","אני לא בהריון.","Je ___ enceinte.","ne suis pas"),
+ C("tu n'es pas","אתה / את לא (être)","Tu n'es pas seule.","את לא לבד.","Tu ___ seule.","n'es pas"),
+ C("il n'est pas","הוא לא (être)","Il n'est pas méchant.","הוא לא רע.","Il ___ méchant.","n'est pas"),
+ C("nous ne sommes pas","אנחנו לא (être)","Nous ne sommes pas des animaux.","אנחנו לא חיות.","Nous ___ des animaux.","ne sommes pas"),
+ C("ce n'est pas","זה לא","Ce n'est pas grave.","זה לא נורא.","Ce ___ grave.","n'est pas"),
+ C("je n'ai pas","אין לי","Je n'ai pas le temps.","אין לי זמן.","Je ___ le temps.","n'ai pas"),
+ C("tu n'as pas","אין לך","Tu n'as pas faim ?","אתה לא רעב?","Tu ___ faim ?","n'as pas"),
+ C("il n'a pas","אין לו","Il n'a pas le permis.","אין לו רישיון.","Il ___ le permis.","n'a pas"),
+ C("nous n'avons pas","אין לנו","Nous n'avons pas d'argent.","אין לנו כסף.","Nous ___ d'argent.","n'avons pas"),
+ C("il n'y a pas","אין (לא קיים)","Il n'y a pas de médecin.","אין רופא.","___ de médecin.","il n'y a pas")];
+const PC = [
+ C("j'ai été","הייתי","J'ai été très courageuse.","הייתי מאוד אמיצה.","___ très courageuse.","j'ai été"),
+ C("tu as été","היית","Tu as été génial !","היית מדהים!","Tu ___ génial !","as été"),
+ C("il a été","הוא היה","Il a été malade.","הוא היה חולה.","Il ___ malade.","a été"),
+ C("nous avons été","היינו","Nous avons été heureux.","היינו מאושרים.","Nous ___ heureux.","avons été"),
+ C("ils ont été","הם היו","Ils ont été surpris.","הם היו מופתעים.","Ils ___ surpris.","ont été"),
+ C("j'ai eu","היה לי","J'ai eu peur.","פחדתי (היה לי פחד).","___ peur.","j'ai eu"),
+ C("tu as eu","היה לך","Tu as eu de la chance.","היה לך מזל.","Tu ___ de la chance.","as eu"),
+ C("il a eu","היה לו","Il a eu un accident.","הוא עבר תאונה.","Il ___ un accident.","a eu"),
+ C("nous avons eu","היה לנו","Nous avons eu un bébé.","נולד לנו תינוק.","Nous ___ un bébé.","avons eu"),
+ C("ils ont eu","היה להם","Ils ont eu une fille.","נולדה להם בת.","Ils ___ une fille.","ont eu")];
+
+// ---------- כללי דקדוק לשלבי ההטיות ----------
+const GRAM = {
+ "être": {title: "être = להיות",
+   rule: `בעברית בהווה אומרים "אני עייפה" בלי פועל. בצרפתית <b>חייבים</b> את הפועל: <span class="fr">Je <u>suis</u> fatiguée</span>.<br>לכל גוף יש צורה משלו, ולכן חשוב לדעת מי עושה את הפעולה.<br><span class="fr">c'est</span> = <span class="fr">ce + est</span> ("זה").`,
+   table: [["je","suis","אני"],["tu","es","אתה/את"],["il / elle / on","est","הוא/היא"],["nous","sommes","אנחנו"],["vous","êtes","אתם/אתן, או פנייה מנומסת"],["ils / elles","sont","הם/הן"]]},
+ "avoir": {title: "avoir = יש ל...",
+   rule: `בעברית אומרים "<b>יש לי</b>", ובצרפתית אומרים "<b>אני יש</b>": <span class="fr">j'ai</span>.<br>לפני תנועה (a, e, i, o, u, h) המילה <span class="fr">je</span> מתקצרת ל-<span class="fr">j'</span>: לא <span class="fr">je ai</span> אלא <span class="fr">j'ai</span>.<br>הרבה ביטויים שבעברית הם "להיות" הם בצרפתית avoir: <span class="fr">j'ai peur</span> (אני מפחדת), <span class="fr">j'ai 43 ans</span> (אני בת 43).<br><span class="fr">il y a</span> = "יש" במובן "קיים" (there is).`,
+   table: [["j'","ai","יש לי"],["tu","as","יש לך"],["il / elle / on","a","יש לו/לה"],["nous","avons","יש לנו"],["vous","avez","יש לכם"],["ils / elles","ont","יש להם/להן"]]},
+ "ne…pas": {title: "שלילה: ne … pas",
+   rule: `השלילה היא <b>כריך</b>: <span class="fr">ne</span> לפני הפועל ו-<span class="fr">pas</span> אחריו.<br><span class="fr">je <u>ne</u> suis <u>pas</u></span> · <span class="fr">nous <u>ne</u> sommes <u>pas</u></span><br>לפני תנועה <span class="fr">ne</span> מתקצר ל-<span class="fr">n'</span>: <span class="fr">je <u>n'</u>ai pas</span>, <span class="fr">il <u>n'</u>est pas</span>.<br><span class="fr">il y a</span> (יש) → <span class="fr">il <u>n'</u>y a <u>pas</u></span> (אין).`,
+   table: [["je","ne suis pas","n'ai pas"],["tu","n'es pas","n'as pas"],["il / elle","n'est pas","n'a pas"],["nous","ne sommes pas","n'avons pas"],["vous","n'êtes pas","n'avez pas"],["ils / elles","ne sont pas","n'ont pas"]],
+   head: ["", "être", "avoir"]},
+ "passé composé": {title: "עבר: passé composé",
+   rule: `עבר נבנה משני חלקים: <b>avoir בהווה</b> ואחריו צורת עבר של הפועל.<br>מ-être: <span class="fr">été</span> → <span class="fr">j'ai été</span> = הייתי<br>מ-avoir: <span class="fr">eu</span> → <span class="fr">j'ai eu</span> = היה לי<br>שימי לב: גם "הייתי" נבנה עם <b>avoir</b> (<span class="fr">j'ai été</span>) ולא עם être.`,
+   table: [["j'","ai été","ai eu"],["tu","as été","as eu"],["il / elle","a été","a eu"],["nous","avons été","avons eu"],["vous","avez été","avez eu"],["ils / elles","ont été","ont eu"]],
+   head: ["", "הייתי…", "היה לי…"]}
+};
+function gramTable(tag) {
+  const G = GRAM[tag]; if (!G) return "";
+  const rows = G.table.map(r => `<tr>${r.map((c, k) => `<td class="${k < 2 || G.head ? "fr" : ""}">${esc(c)}</td>`).join("")}</tr>`).join("");
+  const head = G.head ? `<tr>${G.head.map(h => `<th class="fr">${esc(h)}</th>`).join("")}</tr>` : "";
+  return `<table class="gt">${head}${rows}</table>`;
+}
+const FORM = {suis:["être","je"],es:["être","tu"],est:["être","il/elle"],sommes:["être","nous"],etes:["être","vous"],sont:["être","ils/elles"],
+  ai:["avoir","je"],as:["avoir","tu"],a:["avoir","il/elle"],avons:["avoir","nous"],avez:["avoir","vous"],ont:["avoir","ils/elles"]};
+const FORM_OF = {"être":{je:"suis",tu:"es","il/elle":"est",nous:"sommes",vous:"êtes","ils/elles":"sont"},
+  "avoir":{je:"ai",tu:"as","il/elle":"a",nous:"avons",vous:"avez","ils/elles":"ont"}};
+const toks = s => noAcc(norm(s)).replace(/\b(j|n|c|l)'/g, "$1e ").split(/[\s']+/).filter(Boolean);
+const verbTok = t => t.find(w => FORM[w]);
+// מסביר טעות דקדוק: given = מה שנכתב/נבחר, it = הפריט הנכון
+function grammarWhy(it, given) {
+  if (!given || !it.cloze) return "";
+  const want = it.ans || it.fr, gt = toks(given), wt = toks(want), msgs = [];
+  const raw = noAcc(norm(given));
+  if (/\bje (ai|a|as)\b/.test(raw)) msgs.push(`לפני תנועה <span class="fr">je</span> מתקצר: <span class="fr">je + ai = j'ai</span>.`);
+  if (/\bne (ai|a|as|avons|avez|ont|es|est|etes)\b/.test(raw)) msgs.push(`לפני תנועה <span class="fr">ne</span> מתקצר ל-<span class="fr">n'</span>: למשל <span class="fr">n'est</span>, <span class="fr">n'ai</span>.`);
+  if (wt.includes("pas")) {
+    if (!gt.includes("pas")) msgs.push(`חסר <span class="fr">pas</span>. השלילה היא כריך: <span class="fr">ne</span> + פועל + <span class="fr">pas</span>.`);
+    if (!gt.includes("ne")) msgs.push(`חסר <span class="fr">ne</span> (או <span class="fr">n'</span> לפני תנועה) לפני הפועל.`);
+  }
+  const pW = wt.includes("ete") ? "été" : wt.includes("eu") ? "eu" : null;
+  if (pW) {
+    const pG = gt.includes("ete") ? "été" : gt.includes("eu") ? "eu" : null;
+    if (pG && pG !== pW) msgs.push(`<span class="fr">été</span> בא מ-être (הייתי), ו-<span class="fr">eu</span> בא מ-avoir (היה לי). כאן צריך <span class="fr">${pW}</span>.`);
+    if (!verbTok(gt)) msgs.push(`בעבר צריך את <b>avoir</b> לפני <span class="fr">${pW}</span>, למשל <span class="fr">j'ai ${pW}</span>.`);
+    else if (FORM[verbTok(gt)][0] === "être") msgs.push(`ב-passé composé העזר הוא <b>avoir</b>, לא être: <span class="fr">j'ai été</span>, לא <span class="fr">je suis été</span>.`);
+  }
+  const gv = verbTok(gt), wv = verbTok(wt);
+  if (gv && wv && gv !== wv) {
+    const [gVerb, gPron] = FORM[gv], [wVerb, wPron] = FORM[wv];
+    const gShow = Object.values(FORM_OF[gVerb]).find(f => noAcc(f) === gv) || gv;
+    const wShow = FORM_OF[wVerb][wPron];
+    if (gVerb !== wVerb) msgs.push(`<span class="fr">${gShow}</span> זה מהפועל <b>${gVerb}</b>${gVerb === "être" ? " (להיות)" : " (יש ל…)"}, אבל כאן צריך <b>${wVerb}</b>${wVerb === "être" ? " (להיות)" : " (יש ל…)"}: <span class="fr">${wShow}</span>.`);
+    else msgs.push(`<span class="fr">${gShow}</span> היא הצורה של <span class="fr">${gPron}</span>. עם <span class="fr">${wPron}</span> אומרים <span class="fr"><b>${wShow}</b></span>.`);
+  }
+  return msgs.length ? "<div class='why'>💡 " + msgs.join("<br>💡 ") + "</div>" : "";
+}
+
+// ---------- בניית השלבים ----------
+const chunks = [];
+for (let i = 0; i < FILM.length; i += 10) chunks.push(FILM.slice(i, i + 10));
+const LEVELS = [];
+const film = k => LEVELS.push({items: chunks[k], conj: false});
+const conj = (items, tag) => LEVELS.push({items, conj: true, tag});
+film(0); film(1); conj(ETRE, "être");
+film(2); film(3); conj(AVOIR, "avoir");
+film(4); film(5); film(6); conj(NEG, "ne…pas");
+film(7); film(8); film(9); conj(PC, "passé composé");
+for (let k = 10; k < chunks.length; k++) film(k);
+
+// ---------- שמירה ----------
+const KEY = "belier-game-v1";
+let save = {stars: {}, points: 0};
+try { save = Object.assign(save, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) {} };
+const isDone = i => (save.stars[i] || 0) > 0;
+const isOpen = i => i === 0 || isDone(i - 1);
+const totalStars = () => Object.values(save.stars).reduce((a, b) => a + b, 0);
+
+// ---------- כלים ----------
+const $ = s => document.querySelector(s);
+const app = $("#app");
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const esc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+function say(t) {
+  if (!window.speechSynthesis) return;
+  const u = new SpeechSynthesisUtterance(t.replace(/\s*\/\s*/g, ", ").replace(/___/g, ""));
+  u.lang = "fr-FR"; u.rate = 0.85;
+  const v = speechSynthesis.getVoices().find(v => v.lang && v.lang.startsWith("fr"));
+  if (v) u.voice = v;
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => {};
+const norm = s => s.toLowerCase().replace(/[’`´]/g, "'").replace(/[.!?¿¡,;:«»"]/g, "").replace(/\s*'\s*/g, "'").replace(/\s+/g, " ").trim();
+const noAcc = s => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/œ/g, "oe");
+const ART = /^(le |la |les |l'|un |une |des )/;
+function answers(it) {
+  if (it.ans) return [it.ans, it.fr, it.ex];
+  const s = it.fr.replace(/\(.*?\)/g, "").trim();
+  const parts = s.split("/").map(x => x.trim()).filter(Boolean);
+  return parts.length > 1 ? [s, ...parts] : [s];
+}
+function check(input, it) {
+  const n = norm(input);
+  if (!n) return {ok: false};
+  const list = answers(it);
+  for (const a of list) if (n === norm(a)) return {ok: true};
+  for (const a of list) if (noAcc(n) === noAcc(norm(a))) return {ok: true, tip: "נכון! רק שימי לב לאקסנטים: <b class='fr'>" + esc(a) + "</b>"};
+  for (const a of list) {
+    const bare = norm(a).replace(ART, "");
+    if (bare !== norm(a) && noAcc(n) === noAcc(bare)) return {ok: true, tip: "נכון! אבל תלמדי את המילה עם ה-article (זכר/נקבה): <b class='fr'>" + esc(a) + "</b>"};
+  }
+  return {ok: false};
+}
+
+// ---------- מפה ----------
+function renderMap() {
+  const N = LEVELS.length, GAP = 115, W = 360, H = N * GAP + 80;
+  const pos = i => ({x: W / 2 + Math.sin(i * 0.95) * 105, y: H - 70 - i * GAP});
+  let cur = 0; while (cur < N - 1 && isDone(cur)) cur++;
+  let path = "";
+  for (let i = 0; i < N; i++) { const p = pos(i); path += (i ? " L" : "M") + p.x.toFixed(1) + " " + p.y.toFixed(1); }
+  let html = `<div class="top"><h1>🐄 La Famille Bélier</h1><div><span class="pill">⭐ ${totalStars()}/${N * 3}</span> <span class="pill">💎 ${save.points}</span></div></div>`;
+  html += `<div class="map" style="height:${H}px"><svg width="${W}" height="${H}"><path d="${path}" fill="none" stroke="rgba(255,255,255,.9)" stroke-width="14" stroke-linecap="round" stroke-dasharray="2 22"/></svg>`;
+  for (let i = 0; i < N; i++) {
+    const p = pos(i), L = LEVELS[i], open = isOpen(i), done = isDone(i), st = save.stars[i] || 0;
+    const cls = ["node", L.conj ? "conj" : "", done ? "done" : "", !open ? "locked" : "", (i === cur && open) ? "current" : ""].join(" ");
+    html += `<div class="${cls}" data-l="${i}" style="left:${p.x}px;top:${p.y}px">${open ? (i + 1) : "🔒"}${L.conj ? `<small class="fr">${esc(L.tag)}</small>` : ""}</div>`;
+    if (open) html += `<div class="stars" style="left:${p.x}px;top:${p.y + 38}px">${[1,2,3].map(k => `<span class="${k <= st ? "on" : "off"}">★</span>`).join("")}</div>`;
+  }
+  html += `</div>`;
+  html += `<div class="help"><h3>איך משחקים?</h3>
+  בכל שלב יש 10 מילים מהסרט. כל מילה עוברת 3 מדרגות:<br>
+  <b>1.</b> לזהות מה היא אומרת בעברית<br><b>2.</b> לבחור אותה בצרפתית<br><b>3.</b> לכתוב אותה בעצמך בצרפתית<br>
+  טעות מחזירה את המילה מדרגה אחת אחורה. עוברים שלב רק כשכל 10 המילים במדרגה 3, כלומר רק כשבאמת יודעים.<br>
+  השלבים <b style="color:#d98b00">הצהובים</b> מתרגלים את ההטיות של être ו-avoir.<br>
+  ⭐⭐⭐ = עד 2 טעויות · ⭐⭐ = עד 6 · ⭐ = יותר. אפשר לחזור לשלב ולשפר כוכבים.</div>`;
+  html += `<div class="foot"><button id="reset">איפוס ההתקדמות</button></div>`;
+  app.innerHTML = html;
+  app.querySelectorAll(".node").forEach(n => n.onclick = () => { const i = +n.dataset.l; if (isOpen(i)) startLevel(i); });
+  $("#reset").onclick = () => { if (confirm("למחוק את כל ההתקדמות, הכוכבים והנקודות?")) { save = {stars: {}, points: 0}; persist(); renderMap(); } };
+  const p = pos(cur);
+  window.scrollTo(0, Math.max(0, p.y - window.innerHeight / 2 + 60));
+}
+
+// ---------- משחק ----------
+let g = null;
+function startLevel(i) {
+  g = {lvl: i, items: shuffle(LEVELS[i].items), stage: [], mistakes: 0, last: -1, cur: -1, pts: 0, streak: 0, busy: false};
+  g.stage = g.items.map(() => 0);
+  window.scrollTo(0, 0);
+  const L = LEVELS[i];
+  if (L.conj && GRAM[L.tag]) {
+    const G = GRAM[L.tag];
+    app.innerHTML = `<div class="top"><button class="back" id="back">✕</button><h1>📘 ${G.title}</h1><span></span></div>
+      <div class="card"><div class="rulebox">${G.rule}</div>${gramTable(L.tag)}
+      <div class="row"><button class="btn green" id="go">הבנתי, מתחילים ▶</button></div></div>`;
+    $("#back").onclick = renderMap;
+    $("#go").onclick = nextQ;
+    return;
+  }
+  nextQ();
+}
+function pick() {
+  const cand = g.stage.map((s, i) => i).filter(i => g.stage[i] < 3);
+  const pool = cand.length > 1 ? cand.filter(i => i !== g.last) : cand;
+  const weights = pool.map(i => 4 - g.stage[i]);
+  let r = Math.random() * weights.reduce((a, b) => a + b, 0);
+  for (let k = 0; k < pool.length; k++) { r -= weights[k]; if (r <= 0) return pool[k]; }
+  return pool[pool.length - 1];
+}
+function header() {
+  const n = g.items.length, prog = g.stage.reduce((a, b) => a + b, 0) / (n * 3) * 100;
+  return `<div class="top"><button class="back" id="back">✕</button><div class="bar"><i style="width:${prog}%"></i></div><span class="pill">💎 ${g.pts}</span></div>
+  <div class="dots">${g.stage.map(s => `<div class="dot d${s}">${s}</div>`).join("")}</div>
+  <div class="legend">שלב ${g.lvl + 1} · מילים שנשלטו: ${g.stage.filter(s => s === 3).length}/${n}</div>
+  <div class="streak">${g.streak >= 3 ? "🔥 רצף " + g.streak + "!" : ""}</div>`;
+}
+function nextQ() {
+  if (g.stage.every(s => s >= 3)) return finish();
+  const i = pick(); g.cur = i; g.last = i; g.busy = false;
+  const it = g.items[i], st = g.stage[i];
+  let body = "";
+  if (st === 0) {
+    const opts = shuffle([it.he, ...shuffle(g.items.filter(x => x !== it).map(x => x.he)).slice(0, 3)]);
+    body = `<div class="qlabel">מה הפירוש בעברית?</div>
+      <div class="prompt fr">${esc(it.fr)}</div><button class="say" id="say">🔊 הקשבה</button>
+      <div class="opts">${opts.map(o => `<button class="opt" data-v="${opts.indexOf(o)}">${esc(o)}</button>`).join("")}</div>`;
+    g.opts = opts; g.correct = it.he;
+  } else if (st === 1) {
+    const opts = shuffle([it.fr, ...shuffle(g.items.filter(x => x !== it).map(x => x.fr)).slice(0, 3)]);
+    body = `<div class="qlabel">איך אומרים בצרפתית?</div>
+      <div class="prompt">${esc(it.he)}</div>
+      <div class="opts">${opts.map((o, k) => `<button class="opt fr" data-v="${k}">${esc(o)}</button>`).join("")}</div>`;
+    g.opts = opts; g.correct = it.fr;
+  } else {
+    body = it.cloze
+      ? `<div class="qlabel">השלימי את החסר (כתיבה)</div><div class="prompt fr" style="font-size:24px">${esc(it.cloze)}</div><div class="sub">${esc(it.exHe)}</div>`
+      : `<div class="qlabel">כתבי בצרפתית</div><div class="prompt">${esc(it.he)}</div>`;
+    body += `<input class="type" id="inp" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="תשובה בצרפתית…">
+      <div class="acc">${["é","è","ê","à","â","ç","ô","û","ù","î","ë","œ","'"].map(c => `<button data-c="${c}">${c}</button>`).join("")}</div>
+      <div class="row"><button class="btn" id="chk">בדיקה</button><button class="btn gray" id="idk">לא יודעת</button></div>`;
+  }
+  app.innerHTML = header() + `<div class="card">${body}<div id="fb"></div></div>`;
+  $("#back").onclick = () => { if (confirm("לצאת מהשלב? ההתקדמות בשלב הזה לא תישמר.")) renderMap(); };
+  if (st === 0) { $("#say").onclick = () => say(it.fr); say(it.fr); }
+  if (st < 2) {
+    app.querySelectorAll(".opt").forEach(b => b.onclick = () => {
+      if (g.busy) return;
+      const v = g.opts[+b.dataset.v], ok = v === g.correct;
+      app.querySelectorAll(".opt").forEach(x => { x.disabled = true; if (g.opts[+x.dataset.v] === g.correct) x.classList.add("right"); });
+      if (!ok) b.classList.add("wrong");
+      answer(ok, null, v);
+    });
+  } else {
+    const inp = $("#inp"); inp.focus();
+    app.querySelectorAll(".acc button").forEach(b => b.onclick = () => {
+      const s = inp.selectionStart ?? inp.value.length, e = inp.selectionEnd ?? s;
+      inp.value = inp.value.slice(0, s) + b.dataset.c + inp.value.slice(e);
+      inp.focus(); inp.setSelectionRange(s + 1, s + 1);
+    });
+    const go = () => { if (g.busy || !inp.value.trim()) return; const r = check(inp.value, it); inp.disabled = true; answer(r.ok, r.tip, inp.value, true); };
+    $("#chk").onclick = go;
+    $("#idk").onclick = () => { if (g.busy) return; inp.disabled = true; answer(false); };
+    inp.onkeydown = e => { if (e.key === "Enter") go(); };
+  }
+}
+function answer(ok, tip, given, typed) {
+  g.busy = true;
+  const i = g.cur, it = g.items[i], st = g.stage[i], L = LEVELS[g.lvl];
+  let why = "";
+  if (!ok) {
+    if (typed) {
+      why = `<div>כתבת: <span class="fr"><b>${esc(given)}</b></span> · נכון: <span class="fr"><b>${esc(it.ans || answers(it)[0])}</b></span></div>` + grammarWhy(it, given);
+      const want = norm(it.fr), got = norm(given);
+      if (!it.cloze && ART.test(want) && ART.test(got) && got.replace(ART, "") === want.replace(ART, ""))
+        why += `<div class='why'>💡 המילה נכונה, אבל המילית לא: <span class="fr">${esc(it.fr)}</span>. ${/^la |^une /.test(want) ? "המילה ממין נקבה" : /^le |^un /.test(want) ? "המילה ממין זכר" : "שימי לב למילית"}.</div>`;
+    } else if (given === undefined) {
+      why = "";
+    } else {
+      const other = g.items.find(x => x.he === given || x.fr === given);
+      if (other && other !== it) {
+        why = st === 0
+          ? `<div>בחרת «${esc(other.he)}». זה הפירוש של <span class="fr"><b>${esc(other.fr)}</b></span>.</div>`
+          : `<div>בחרת <span class="fr"><b>${esc(other.fr)}</b></span>, שפירושו «${esc(other.he)}».</div>`;
+        why += grammarWhy(it, other.ans ? other.fr : other.fr);
+      }
+    }
+    if (L.conj && GRAM[L.tag]) why += gramTable(L.tag);
+  }
+  if (ok) {
+    g.stage[i] = st + 1; g.streak++;
+    g.pts += (st === 2 ? 20 : 10) + Math.min(g.streak - 1, 5) * 2;
+  } else {
+    g.stage[i] = Math.max(0, st - 1); g.mistakes++; g.streak = 0;
+  }
+  const fb = $("#fb");
+  fb.innerHTML = `<div class="fb ${ok ? "ok" : "no"}">
+    <b>${ok ? (g.stage[i] === 3 ? "🌟 מעולה! המילה נשלטה" : "✓ נכון!") : "✗ לא הפעם"}</b><br>
+    ${tip ? tip + "<br>" : ""}${why}
+    <span class="fr"><b>${esc(it.fr)}</b></span> = ${esc(it.he)}<br>
+    <span class="fr">${esc(it.ex)}</span><br><span style="color:#666">${esc(it.exHe)}</span>
+    <div class="row"><button class="btn gray" id="say2">🔊</button><button class="btn ${ok ? "green" : ""}" id="nx" style="flex:3">המשך</button></div></div>`;
+  say(it.ex);
+  $("#say2").onclick = () => say(it.ex);
+  const nx = $("#nx"); nx.onclick = nextQ; nx.focus();
+  // מעדכן את שורת ההתקדמות למעלה
+  const tmp = document.createElement("div"); tmp.innerHTML = header();
+  app.querySelector(".top").replaceWith(tmp.children[0]);
+  app.querySelector(".dots").replaceWith(tmp.children[0]);
+  app.querySelector(".legend").replaceWith(tmp.children[0]);
+  app.querySelector(".streak").replaceWith(tmp.children[0]);
+  $("#back").onclick = () => { if (confirm("לצאת מהשלב? ההתקדמות בשלב הזה לא תישמר.")) renderMap(); };
+}
+function finish() {
+  const stars = g.mistakes <= 2 ? 3 : g.mistakes <= 6 ? 2 : 1;
+  const bonus = stars * 25;
+  const prev = save.stars[g.lvl] || 0;
+  save.stars[g.lvl] = Math.max(prev, stars);
+  save.points += g.pts + bonus;
+  persist();
+  const hasNext = g.lvl + 1 < LEVELS.length;
+  app.innerHTML = `<div class="win"><h1 style="font-size:30px;margin:0">🎉 שלב ${g.lvl + 1} הושלם!</h1>
+    <div class="bigstars">${[1,2,3].map(k => `<span style="color:${k <= stars ? "#ffcf1f" : "#ffffffaa"}">★</span>`).join("")}</div>
+    <div class="card" style="text-align:center">
+      <div style="font-size:18px">טעויות: <b>${g.mistakes}</b></div>
+      <div style="font-size:18px">נקודות: <b>💎 ${g.pts}</b> + בונוס כוכבים <b>${bonus}</b></div>
+      ${prev && stars <= prev ? `<div style="color:#777;margin-top:6px">השיא שלך בשלב הזה: ${"★".repeat(prev)}</div>` : ""}
+      <div class="wordlist">${g.items.map(it => `✓ <span class="fr"><b>${esc(it.fr)}</b></span> – ${esc(it.he)}`).join("<br>")}</div>
+      <div class="row">${hasNext ? `<button class="btn green" id="next">לשלב הבא ▶</button>` : ""}<button class="btn gray" id="map">למפה</button></div>
+      ${!hasNext ? `<p style="font-weight:800">סיימת את כל השלבים! עכשיו אפשר לראות את הסרט 🎬</p>` : ""}
+    </div></div>`;
+  confetti();
+  if (hasNext) $("#next").onclick = () => startLevel(g.lvl + 1);
+  $("#map").onclick = renderMap;
+}
+function confetti() {
+  const cols = ["#ff7ac0","#ffcf1f","#6fd96f","#7ec8f7","#b49cff","#ffb347"];
+  for (let k = 0; k < 60; k++) {
+    const d = document.createElement("div"); d.className = "conf";
+    d.style.left = Math.random() * 100 + "vw"; d.style.background = cols[k % cols.length];
+    d.style.animationDuration = 1.8 + Math.random() * 1.8 + "s"; d.style.animationDelay = Math.random() * .6 + "s";
+    document.body.appendChild(d); setTimeout(() => d.remove(), 4500);
+  }
+}
+renderMap();
+</script>
+</body>
+</html>
